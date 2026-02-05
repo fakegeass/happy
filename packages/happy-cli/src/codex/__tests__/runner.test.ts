@@ -31,7 +31,9 @@ describe('buildCodexRunner', () => {
 
     it('defaults to codex when no spec is provided', () => {
         const runner = buildCodexRunner(null);
-        expect(runner.command).toBe('codex');
+        // On Windows, npm global installs create codex.cmd which must be used with execFileSync
+        const expectedCommand = process.platform === 'win32' ? 'codex.cmd' : 'codex';
+        expect(runner.command).toBe(expectedCommand);
         expect(runner.args).toEqual([]);
     });
 });
@@ -47,7 +49,9 @@ describe('buildCodexMcpCommand', () => {
     it('uses the default runner args for the MCP subcommand', () => {
         const runner = buildCodexRunner(null);
         const command = buildCodexMcpCommand(runner);
-        expect(command.command).toBe('codex');
+        // On Windows, npm global installs create codex.cmd which must be used with execFileSync
+        const expectedCommand = process.platform === 'win32' ? 'codex.cmd' : 'codex';
+        expect(command.command).toBe(expectedCommand);
         expect(command.args).toEqual([CODEX_MCP_SUBCOMMAND]);
     });
 });

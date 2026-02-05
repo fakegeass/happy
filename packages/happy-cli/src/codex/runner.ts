@@ -20,8 +20,12 @@ export function buildCodexRunner(spec?: string | null): CodexRunner {
         };
     }
 
+    // On Windows, npm global installs create both 'codex' and 'codex.cmd'
+    // execFileSync doesn't use PATHEXT resolution, so we need to use 'codex.cmd' explicitly
+    const command = process.platform === 'win32' ? 'codex.cmd' : 'codex';
+
     return {
-        command: 'codex',
+        command,
         args: [],
         label: 'codex'
     };

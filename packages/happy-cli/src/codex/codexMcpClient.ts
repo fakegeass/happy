@@ -68,7 +68,15 @@ function getCodexVersionInfo(runner: CodexRunner, options?: { throwOnError?: boo
     if (cached) return cached;
 
     try {
-        const raw = execFileSync(runner.command, [...runner.args, '--version'], { encoding: 'utf8' }).trim();
+        let raw: string;
+        // On Windows, execFileSync cannot directly execute .cmd files
+        // We need to use cmd.exe /c to execute them
+        if (process.platform === 'win32' && runner.command.endsWith('.cmd')) {
+            const fullCommand = [runner.command, ...runner.args, '--version'].join(' ');
+            raw = execFileSync('cmd.exe', ['/c', fullCommand], { encoding: 'utf8' }).trim();
+        } else {
+            raw = execFileSync(runner.command, [...runner.args, '--version'], { encoding: 'utf8' }).trim();
+        }
         const parsed = parseCodexVersion(raw);
         cachedCodexVersionInfo.set(cacheKey, parsed);
         return parsed;
@@ -133,7 +141,9 @@ export class CodexMcpClient {
         try {
             this.versionInfo = getCodexVersionInfo(this.runner, { throwOnError: true });
         } catch (error) {
-            if (this.runner.command === 'codex') {
+            // Check if this is the default codex runner (not npx)
+            // On Windows, command will be 'codex.cmd', but label remains 'codex'
+            if (this.runner.label === 'codex') {
                 throw new Error(
                     'Codex CLI not found or not executable.\n' +
                     '\n' +
@@ -154,11 +164,22 @@ export class CodexMcpClient {
         }
 
         const mcpCommand = buildCodexMcpCommand(this.runner);
-        logger.debug(`[CodexMCP] Connecting to Codex MCP server using command: ${mcpCommand.command} ${mcpCommand.args.join(' ')}`);
+        // On Windows, StdioClientTransport cannot directly execute .cmd files
+        // We need to use cmd.exe /c to execute them
+        let transportCommand: string;
+        let transportArgs: string[];
+        if (process.platform === 'win32' && mcpCommand.command.endsWith('.cmd')) {
+            transportCommand = 'cmd.exe';
+            transportArgs = ['/c', mcpCommand.command, ...mcpCommand.args];
+        } else {
+            transportCommand = mcpCommand.command;
+            transportArgs = mcpCommand.args;
+        }
+        logger.debug(`[CodexMCP] Connecting to Codex MCP server using command: ${transportCommand} ${transportArgs.join(' ')}`);
 
         this.transport = new StdioClientTransport({
-            command: mcpCommand.command,
-            args: mcpCommand.args,
+            command: transportCommand,
+            args: transportArgs,
             env: Object.keys(process.env).reduce((acc, key) => {
                 const value = process.env[key];
                 if (typeof value === 'string') acc[key] = value;
